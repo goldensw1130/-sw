@@ -1,0 +1,34 @@
+name: OreumMok Supabase activity keepalive
+on:
+  schedule:
+    - cron: "17 */8 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: oreummok-supabase-activity
+  cancel-in-progress: true
+jobs:
+  database-activity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Read cloud status through the persistent database
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if curl --silent --show-error --fail --max-time 120 \
+              --output /dev/null \
+              --header "Content-Type: application/json" \
+              --data '{"method":"status","args":{}}' \
+              https://oreummok-cloud.onrender.com/rpc; then
+              echo "Cloud server and database read succeeded."
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Cloud service is waking or retrying; attempt $attempt failed."
+              sleep 20
+            fi
+          done
+          echo "Cloud database activity check failed after retries." >&2
+          exit 1
